@@ -55,6 +55,22 @@ export function evaluate(action: DecodedAction, config: Config): Evaluation {
   const blocked = findings.some((f) => f.severity === "block");
   const warned = findings.some((f) => f.severity === "warn");
 
+  const evidence = [
+    {
+      label: "Contract",
+      value: action.contract,
+      sourceUrl: explorerContractUrl(config.network, action.contract),
+    },
+    { label: "Network", value: config.network },
+  ];
+  if (action.method === "approve" && action.args.spender) {
+    evidence.push({
+      label: "Spender",
+      value: action.args.spender,
+      sourceUrl: explorerAccountUrl(config.network, action.args.spender),
+    });
+  }
+
   return {
     verdict: blocked ? "BLOCK" : warned ? "WARN" : "ALLOW",
     riskScore: Math.min(
@@ -64,14 +80,7 @@ export function evaluate(action: DecodedAction, config: Config): Evaluation {
     reasons: findings.length
       ? findings.map((f) => f.reason)
       : ["No risk rules matched this call."],
-    evidence: [
-      {
-        label: "Contract",
-        value: action.contract,
-        sourceUrl: explorerContractUrl(config.network, action.contract),
-      },
-      { label: "Network", value: config.network },
-    ],
+    evidence,
   };
 }
 
@@ -134,4 +143,10 @@ function checkAmount(action: DecodedAction, config: Config): Finding[] {
 export function explorerContractUrl(network: StellarNetwork, contract: string): string {
   const segment = network === "mainnet" ? "public" : "testnet";
   return `https://stellar.expert/explorer/${segment}/contract/${contract}`;
+}
+
+export function explorerAccountUrl(network: StellarNetwork, address: string): string {
+  const segment = network === "mainnet" ? "public" : "testnet";
+  const kind = address.startsWith("C") ? "contract" : "account";
+  return `https://stellar.expert/explorer/${segment}/${kind}/${address}`;
 }
