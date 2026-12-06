@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluate, explorerContractUrl, I128_MAX } from "../src/checks/evaluate.js";
+import { evaluate, explorerAccountUrl, explorerContractUrl, I128_MAX } from "../src/checks/evaluate.js";
 import { loadConfig } from "../src/config.js";
 
 const CONTRACT = `C${"A".repeat(55)}`;
@@ -113,6 +113,53 @@ describe("explorerContractUrl", () => {
     expect(explorerContractUrl("mainnet", CONTRACT)).toBe(
       `https://stellar.expert/explorer/public/contract/${CONTRACT}`,
     );
+  });
+});
+
+describe("explorerAccountUrl and approve spender evidence", () => {
+  const G_ADDR = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+  const C_ADDR = "CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+
+  it("links G... to /account/ and C... to /contract/ on testnet and mainnet", () => {
+    expect(explorerAccountUrl("testnet", G_ADDR)).toBe(
+      `https://stellar.expert/explorer/testnet/account/${G_ADDR}`,
+    );
+    expect(explorerAccountUrl("mainnet", G_ADDR)).toBe(
+      `https://stellar.expert/explorer/public/account/${G_ADDR}`,
+    );
+    expect(explorerAccountUrl("testnet", C_ADDR)).toBe(
+      `https://stellar.expert/explorer/testnet/contract/${C_ADDR}`,
+    );
+    expect(explorerAccountUrl("mainnet", C_ADDR)).toBe(
+      `https://stellar.expert/explorer/public/contract/${C_ADDR}`,
+    );
+  });
+
+  it("adds Spender evidence for approve and omits it for other methods", () => {
+    const cfg = loadConfig({});
+    const approveRes = evaluate(
+      {
+        contract: CONTRACT,
+        method: "approve",
+        args: { spender: G_ADDR, amount: "100" },
+      },
+      cfg,
+    );
+    expect(approveRes.evidence).toContainEqual({
+      label: "Spender",
+      value: G_ADDR,
+      sourceUrl: `https://stellar.expert/explorer/testnet/account/${G_ADDR}`,
+    });
+
+    const transferRes = evaluate(
+      {
+        contract: CONTRACT,
+        method: "transfer",
+        args: { spender: G_ADDR, amount: "100" },
+      },
+      cfg,
+    );
+    expect(transferRes.evidence.some((e) => e.label === "Spender")).toBe(false);
   });
 });
 
